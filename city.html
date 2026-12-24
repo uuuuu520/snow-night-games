@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>迷你开放城市</title></head>
+<body style="text-align:center;font-family:sans-serif;background:#1a1d24;color:#eee">
+<h3>迷你开放城市</h3>
+<canvas id="v" width="640" height="440" style="max-width:100%;background:#2e7d32"></canvas>
+<p id="tip">WASD走动，靠近车按E上车，开车撞到东西会招来警察，去黄色任务点</p>
+<script>
+const c=document.getElementById('v'),x=c.getContext('2d'),tip=document.getElementById('tip');
+const W=1600,H=1200;let px=200,py=200,car={x:260,y:220,a:0,sp:0},inCar=false,stars=0,score=0;
+let mission={x:1300,y:900};const keys={};const cops=[];
+const buildings=[];
+for(let i=0;i<40;i++){const bx=120+(i%8)*190,by=120+Math.floor(i/8)*220;
+ if(Math.hypot(bx-200,by-200)>220)buildings.push({x:bx,y:by,w:90,h:110,c:['#8d6e63','#78909c','#a1887f','#90a4ae'][i%4]})}
+function hit(nx,ny,r){return buildings.some(b=>nx+r>b.x&&nx-r<b.x+b.w&&ny+r>b.y&&ny-r<b.y+b.h)}
+function loop(){
+ if(!inCar){let dx=(keys.d?1:0)-(keys.a?1:0),dy=(keys.s?1:0)-(keys.w?1:0);
+  if(dx&&!hit(px+dx*3,py,10))px+=dx*3;if(dy&&!hit(px,py+dy*3,10))py+=dy*3;}
+ else{if(keys.w)car.sp=Math.min(car.sp+0.15,7);else if(keys.s)car.sp=Math.max(car.sp-0.2,-3);else car.sp*=0.97;
+  if(keys.a)car.a-=0.05*Math.sign(car.sp||1);if(keys.d)car.a+=0.05*Math.sign(car.sp||1);
+  const nx=car.x+Math.cos(car.a)*car.sp,ny=car.y+Math.sin(car.a)*car.sp;
+  if(hit(nx,ny,16)){if(Math.abs(car.sp)>3&&stars<3){stars++;cops.push({x:car.x+300,y:car.y+200});tip.textContent='撞坏东西了，警察来了！星级'+stars}car.sp=0}
+  else{car.x=nx;car.y=ny}px=car.x;py=car.y}
+ px=Math.max(15,Math.min(W-15,px));py=Math.max(15,Math.min(H-15,py));
+ car.x=Math.max(20,Math.min(W-20,car.x));car.y=Math.max(20,Math.min(H-20,car.y));
+ if(Math.hypot(px-mission.x,py-mission.y)<35){score++;mission={x:150+Math.random()*1300,y:150+Math.random()*900};tip.textContent='任务完成！得分'+score+'，去下一个黄点'}
+ cops.forEach(cp=>{const d=Math.hypot(px-cp.x,py-cp.y)||1;cp.x+=(px-cp.x)/d*2.6;cp.y+=(py-cp.y)/d*2.6;
+  if(d<26){tip.textContent='被警察抓住了！得分清零，重新开始';stars=0;cops.length=0;score=0;px=200;py=200;car={x:260,y:220,a:0,sp:0};inCar=false}});
+ const camX=Math.max(0,Math.min(W-640,px-320)),camY=Math.max(0,Math.min(H-440,py-220));
+ x.fillStyle='#43a047';x.fillRect(0,0,640,440);
+ x.fillStyle='#37474f';
+ for(let i=0;i<=8;i++)x.fillRect(i*190+70-camX,0,50,440);
+ for(let i=0;i<=5;i++)x.fillRect(0,i*220+70-camY,640,50);
+ buildings.forEach(b=>{x.fillStyle=b.c;x.fillRect(b.x-camX,b.y-camY,b.w,b.h);
+  x.fillStyle='rgba(255,240,180,.85)';for(let wy=12;wy<b.h-10;wy+=24)for(let wx=10;wx<b.w-10;wx+=22)x.fillRect(b.x-camX+wx,b.y-camY+wy,10,12)});
+ x.fillStyle='#ffeb3b';x.beginPath();x.arc(mission.x-camX,mission.y-camY,14+Math.sin(Date.now()/200)*4,0,7);x.fill();
+ x.save();x.translate(car.x-camX,car.y-camY);x.rotate(car.a);
+ x.fillStyle='#e53935';x.fillRect(-22,-11,44,22);x.fillStyle='#263238';x.fillRect(-8,-9,18,18);x.restore();
+ cops.forEach(cp=>{x.fillStyle='#1a237e';x.fillRect(cp.x-camX-20,cp.y-camY-10,40,20);
+  x.fillStyle=Date.now()%500<250?'#f44336':'#2196f3';x.fillRect(cp.x-camX-6,cp.y-camY-5,12,10)});
+ if(!inCar){x.fillStyle='#ffcc80';x.beginPath();x.arc(px-camX,py-camY,10,0,7);x.fill();
+  x.fillStyle='#1565c0';x.beginPath();x.arc(px-camX,py-camY+4,8,0,7);x.fill()}
+ x.fillStyle='rgba(0,0,0,.55)';x.fillRect(8,8,150,86);
+ x.fillStyle='#fff';x.font='13px sans-serif';x.fillText('得分 '+score+'  '+'★'.repeat(stars),14,26);
+ x.fillStyle='#ffeb3b';x.fillRect(14+mission.x/W*130,34+mission.y/H*52,5,5);
+ x.fillStyle='#fff';x.fillRect(14+px/W*130,34+py/H*52,5,5);
+ requestAnimationFrame(loop);
+}
+document.addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;
+ if(e.key.toLowerCase()==='e'){if(!inCar&&Math.hypot(px-car.x,py-car.y)<45){inCar=true;tip.textContent='上车了，W加速 A/D转向 S刹车，E下车'}
+  else if(inCar){inCar=false;px=car.x+30;py=car.y;tip.textContent='下车了'}}});
+document.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+loop();
+</script></body></html>
