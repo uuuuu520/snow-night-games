@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>迷你开放城市 3D</title></head>
+<body style="text-align:center;font-family:sans-serif;background:#87b5d9;color:#123">
+<h3>迷你开放城市 3D</h3>
+<canvas id="v" width="640" height="440" style="max-width:100%"></canvas>
+<p id="tip">W/S前进后退，A/D转身，走到红车旁按E上车，开车去黄色光柱</p>
+<script>
+const c=document.getElementById('v'),x=c.getContext('2d'),tip=document.getElementById('tip');
+let px=0,pz=16,ang=Math.PI,car={x:3,z:10,a:Math.PI,sp:0},inCar=false,score=0,stars=0;
+let mission={x:-30,z:-40};const keys={},cops=[],buildings=[];
+for(let i=0;i<36;i++){const bx=-55+(i%6)*22,bz=-60+Math.floor(i/6)*22;
+ if(Math.hypot(bx,bz-16)>18)buildings.push({x:bx,z:bz,w:9,d:9,h:8+(i*7)%16,c:['#b08968','#8d99ae','#a98467','#90a4ae'][i%4]})}
+function cam(){return inCar?{x:car.x+Math.sin(car.a)*10,z:car.z+Math.cos(car.a)*10,a:car.a}:{x:px+Math.sin(ang)*8,z:pz+Math.cos(ang)*8,a:ang}}
+function proj(wx,wz,wy){const cm=cam(),dx=wx-cm.x,dz=wz-cm.z;
+ const fwd=-(dx*Math.sin(cm.a)+dz*Math.cos(cm.a)),side=dx*Math.cos(cm.a)-dz*Math.sin(cm.a);
+ if(fwd<0.5)return null;const s=380/fwd;return{x:320+side*s,y:300-wy*s,s,fwd}}
+function poly(pts,col){if(pts.some(p=>!p))return;x.fillStyle=col;x.beginPath();x.moveTo(pts[0].x,pts[0].y);
+ pts.slice(1).forEach(p=>x.lineTo(p.x,p.y));x.closePath();x.fill()}
+function box(bx,bz,w,d,h,col,top){
+ const c1=[bx-w/2,bz-d/2],c2=[bx+w/2,bz-d/2],c3=[bx+w/2,bz+d/2],c4=[bx-w/2,bz+d/2];
+ const B=[c1,c2,c3,c4].map(p=>proj(p[0],p[1],0)),T=[c1,c2,c3,c4].map(p=>proj(p[0],p[1],h));
+ if(B.some(p=>!p)||T.some(p=>!p))return;
+ for(let i=0;i<4;i++){const j=(i+1)%4;poly([B[i],B[j],T[j],T[i]],i%2?col:shade(col))}
+ poly(T,top||shade(col))}
+function shade(hex){const n=parseInt(hex.slice(1),16);let r=(n>>16)*0.75,g=((n>>8)&255)*0.75,b=(n&255)*0.75;
+ return 'rgb('+(r|0)+','+(g|0)+','+(b|0)+')'}
+function hit(nx,nz){return buildings.some(b=>Math.abs(nx-b.x)<b.w/2+0.7&&Math.abs(nz-b.z)<b.d/2+0.7)}
+function loop(){
+ if(!inCar){if(keys.a)ang+=0.04;if(keys.d)ang-=0.04;let mv=(keys.w?0.16:0)-(keys.s?0.12:0);
+  const nx=px-Math.sin(ang)*mv,nz=pz-Math.cos(ang)*mv;if(!hit(nx,nz)){px=nx;pz=nz}}
+ else{if(keys.w)car.sp=Math.min(car.sp+0.008,0.55);else if(keys.s)car.sp=Math.max(car.sp-0.012,-0.2);else car.sp*=0.985;
+  if(keys.a)car.a+=0.035*Math.sign(car.sp||1);if(keys.d)car.a-=0.035*Math.sign(car.sp||1);
+  const nx=car.x-Math.sin(car.a)*car.sp,nz=car.z-Math.cos(car.a)*car.sp;
+  if(hit(nx,nz)){if(Math.abs(car.sp)>0.3&&stars<3){stars++;cops.push({x:car.x+25,z:car.z+25});tip.textContent='撞楼了！警察来了 ★'+stars}car.sp=0}
+  else{car.x=nx;car.z=nz}px=car.x;pz=car.z;ang=car.a}
+ if(Math.hypot(px-mission.x,pz-mission.z)<4){score++;mission={x:-50+Math.random()*100,z:-60+Math.random()*110};tip.textContent='任务完成！得分'+score}
+ cops.forEach(cp=>{const d=Math.hypot(px-cp.x,pz-cp.z)||1;cp.x+=(px-cp.x)/d*0.14;cp.z+=(pz-cp.z)/d*0.14;
+  if(d<2.2){tip.textContent='被抓住了！重新开始';stars=0;cops.length=0;score=0;px=0;pz=16;car={x:3,z:10,a:Math.PI,sp:0};inCar=false}});
+ const g=x.createLinearGradient(0,0,0,300);g.addColorStop(0,'#6fa8d8');g.addColorStop(1,'#cfe6f5');
+ x.fillStyle=g;x.fillRect(0,0,640,300);x.fillStyle='#5d8a4a';x.fillRect(0,300,640,140);
+ x.fillStyle='#fff3b0';x.beginPath();x.arc(570,55,26,0,7);x.fill();
+ const items=[];
+ buildings.forEach(b=>items.push({d:Math.hypot(b.x-px,b.z-pz),f:()=>box(b.x,b.z,b.w,b.d,b.h,b.c)}));
+ items.push({d:Math.hypot(car.x-px,car.z-pz),f:()=>box(car.x,car.z,2,4,1.1,'#e53935','#263238')});
+ cops.forEach(cp=>items.push({d:Math.hypot(cp.x-px,cp.z-pz),f:()=>box(cp.x,cp.z,2,4,1.1,'#1a237e',Date.now()%500<250?'#f44336':'#2196f3')}));
+ if(!inCar)items.push({d:0.1,f:()=>box(px,pz,0.7,0.7,1.7,'#1565c0','#ffcc80')});
+ const mp=proj(mission.x,mission.z,0),mt=proj(mission.x,mission.z,14);
+ items.sort((a,b)=>b.d-a.d).forEach(i=>i.f());
+ if(mp&&mt){x.strokeStyle='rgba(255,220,0,.85)';x.lineWidth=Math.max(3,mp.s*0.5);
+  x.beginPath();x.moveTo(mp.x,mp.y);x.lineTo(mt.x,mt.y);x.stroke()}
+ x.fillStyle='rgba(0,0,0,.55)';x.fillRect(8,8,150,86);x.fillStyle='#fff';x.font='13px sans-serif';
+ x.fillText('得分 '+score+'  '+'★'.repeat(stars),14,26);
+ x.fillStyle='#ffeb3b';x.fillRect(84+mission.x*1.1,60+mission.z*0.6,5,5);
+ x.fillStyle='#fff';x.fillRect(84+px*1.1,60+pz*0.6,5,5);
+ requestAnimationFrame(loop);
+}
+document.addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;
+ if(e.key.toLowerCase()==='e'){if(!inCar&&Math.hypot(px-car.x,pz-car.z)<4){inCar=true;tip.textContent='上车了，W加速 A/D转向 S刹车，E下车'}
+  else if(inCar){inCar=false;px=car.x+2.5;pz=car.z;tip.textContent='下车了'}}});
+document.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+loop();
+</script></body></html>
