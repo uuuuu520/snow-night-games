@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>雪夜小站</title></head>
+<body style="text-align:center;font-family:sans-serif;background:#0e1a2b;color:#dfe9f5">
+<h3>雪夜小站</h3>
+<canvas id="v" width="640" height="420" style="background:#0e1a2b;max-width:100%"></canvas>
+<p id="tip">WASD/方向键走动，左右转身，走到灯杆下点亮它</p>
+<script>
+const c=document.getElementById('v'),x=c.getContext('2d');
+let px=0,pz=10,ang=Math.PI,lamp=false;const keys={};
+const objs=[];
+for(let i=-18;i<=18;i+=3)objs.push({x:i,z:-2,type:'tie'});
+objs.push({x:0,z:-8,type:'house'},{x:5,z:-3,type:'lamp'},{x:-4,z:-3,type:'person'});
+[[-11,-4],[-8,3],[10,-8],[13,2],[-14,7],[8,7],[16,-4],[-5,-12],[6,-12],[-16,-8],[17,8]].forEach(t=>objs.push({x:t[0],z:t[1],type:'tree'}));
+const stars=Array.from({length:90},()=>({x:Math.random()*640,y:Math.random()*180,r:Math.random()*1.4+0.4}));
+function proj(ox,oz){const dx=ox-px,dz=oz-pz;const sin=Math.sin(ang),cos=Math.cos(ang);
+ const fwd=-(dx*sin+dz*cos),side=dx*cos-dz*sin;
+ if(fwd<0.4)return null;const s=420/fwd;return{x:320+side*s,y:290,s,fwd}}
+function draw(){
+ x.fillStyle='#0e1a2b';x.fillRect(0,0,640,420);
+ x.fillStyle='#fff';stars.forEach(s=>{x.beginPath();x.arc(s.x,s.y,s.r,0,7);x.fill()});
+ x.fillStyle='#f5eeda';x.beginPath();x.arc(560,58,24,0,7);x.fill();
+ x.fillStyle='#dfe9f5';x.fillRect(0,290,640,130);
+ objs.map(o=>({o,p:proj(o.x,o.z)})).filter(a=>a.p).sort((a,b)=>b.p.fwd-a.p.fwd).forEach(({o,p})=>{
+  if(o.type==='tie'){x.fillStyle='#5b4632';x.fillRect(p.x-p.s*0.5,p.y,p.s,Math.max(2,p.s*0.12))}
+  if(o.type==='tree'){x.fillStyle='#1e4d3a';x.beginPath();x.moveTo(p.x,p.y-p.s*2.6);x.lineTo(p.x-p.s*0.8,p.y);x.lineTo(p.x+p.s*0.8,p.y);x.fill()}
+  if(o.type==='house'){x.fillStyle='#7a4a35';x.fillRect(p.x-p.s*2.2,p.y-p.s*2,p.s*4.4,p.s*2);
+   x.fillStyle='#4a2f22';x.beginPath();x.moveTo(p.x-p.s*2.6,p.y-p.s*2);x.lineTo(p.x,p.y-p.s*3.2);x.lineTo(p.x+p.s*2.6,p.y-p.s*2);x.fill();
+   x.fillStyle='#ffd97a';x.fillRect(p.x-p.s*1.4,p.y-p.s*1.4,p.s*0.7,p.s*0.8);x.fillRect(p.x+p.s*0.7,p.y-p.s*1.4,p.s*0.7,p.s*0.8)}
+  if(o.type==='person'){x.fillStyle='#c0392b';x.beginPath();x.arc(p.x,p.y-p.s*0.7,p.s*0.45,0,7);x.fill();
+   x.fillStyle='#f2c9a0';x.beginPath();x.arc(p.x,p.y-p.s*1.35,p.s*0.3,0,7);x.fill()}
+  if(o.type==='lamp'){
+   if(lamp){const g=x.createRadialGradient(p.x,p.y-p.s*2.2,2,p.x,p.y-p.s*2.2,p.s*2.4);g.addColorStop(0,'rgba(255,215,120,0.8)');g.addColorStop(1,'rgba(255,215,120,0)');x.fillStyle=g;x.beginPath();x.arc(p.x,p.y-p.s*2.2,p.s*2.4,0,7);x.fill()}
+   x.strokeStyle='#222';x.lineWidth=Math.max(2,p.s*0.08);x.beginPath();x.moveTo(p.x,p.y);x.lineTo(p.x,p.y-p.s*2.2);x.stroke();
+   x.fillStyle=lamp?'#ffd97a':'#777';x.beginPath();x.arc(p.x,p.y-p.s*2.3,p.s*0.22,0,7);x.fill()}
+ });
+}
+function loop(){
+ if(keys.left)ang+=0.035;if(keys.right)ang-=0.035;
+ const sp=0.09;let mv=0;if(keys.up)mv=1;if(keys.down)mv=-1;
+ px+=-Math.sin(ang)*sp*mv;pz+=-Math.cos(ang)*sp*mv;
+ px=Math.max(-18,Math.min(18,px));pz=Math.max(-13,Math.min(14,pz));
+ if(!lamp&&Math.hypot(px-5,pz+3)<1.7){lamp=true;document.getElementById('tip').textContent='站台的灯亮了。'}
+ draw();requestAnimationFrame(loop);
+}
+document.addEventListener('keydown',e=>{const m={arrowup:'up',w:'up',arrowdown:'down',s:'down',arrowleft:'left',a:'left',arrowright:'right',d:'right'};const k=m[e.key.toLowerCase()];if(k){keys[k]=true;e.preventDefault()}});
+document.addEventListener('keyup',e=>{const m={arrowup:'up',w:'up',arrowdown:'down',s:'down',arrowleft:'left',a:'left',arrowright:'right',d:'right'};const k=m[e.key.toLowerCase()];if(k)keys[k]=false});
+loop();
+</script></body></html>
